@@ -492,3 +492,87 @@ async def test_options_flow_submit(hass, monkeypatch):
 
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert result["data"]["maint_interval_enabled"] is False
+
+
+@pytest.mark.asyncio
+async def test_options_flow_local_shows_seconds_field(hass, monkeypatch):
+    """Local mode offers the seconds field, prefilled from the legacy minutes."""
+    cf_mod = _load_config_flow_module(monkeypatch)
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"host": "192.168.1.100", "connection_mode": "local"},
+        options={"maint_interval_enabled": True, "maint_interval_minutes": 2},
+        version=2,
+    )
+    entry.add_to_hass(hass)
+
+    config_flow = cf_mod.ConfigFlow()
+    config_flow.hass = hass
+    flow = config_flow.async_get_options_flow(entry)
+    flow.hass = hass
+
+    result = await flow.async_step_init()
+
+    keys = {str(k): k for k in result["data_schema"].schema}
+    assert "maint_interval_seconds" in keys
+    assert "maint_interval_minutes" not in keys
+    assert keys["maint_interval_seconds"].default() == 120
+
+
+@pytest.mark.asyncio
+async def test_options_flow_local_submit_drops_legacy_minutes(hass, monkeypatch):
+    """Saving the form stores seconds and drops the legacy minutes option."""
+    cf_mod = _load_config_flow_module(monkeypatch)
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"host": "192.168.1.100", "connection_mode": "local"},
+        options={"maint_interval_enabled": True, "maint_interval_minutes": 5},
+        version=2,
+    )
+    entry.add_to_hass(hass)
+
+    config_flow = cf_mod.ConfigFlow()
+    config_flow.hass = hass
+    flow = config_flow.async_get_options_flow(entry)
+    flow.hass = hass
+
+    result = await flow.async_step_init(
+        {
+            "maint_interval_enabled": True,
+            "maint_interval_seconds": 15,
+            "maint_interval_minutes": 5,
+        }
+    )
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert result["data"]["maint_interval_seconds"] == 15
+    assert "maint_interval_minutes" not in result["data"]
+
+
+@pytest.mark.asyncio
+async def test_options_flow_cloud_has_no_interval_field(hass, monkeypatch):
+    """Cloud mode doesn't offer the interval field."""
+    cf_mod = _load_config_flow_module(monkeypatch)
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            "email": "test@example.com",
+            "conf_access_token": "access",
+            "conf_refresh_token": "refresh",
+        },
+        options={"maint_interval_enabled": True},
+        version=2,
+    )
+    entry.add_to_hass(hass)
+
+    config_flow = cf_mod.ConfigFlow()
+    config_flow.hass = hass
+    flow = config_flow.async_get_options_flow(entry)
+    flow.hass = hass
+
+    result = await flow.async_step_init()
+
+    assert "maint_interval_seconds" not in {str(k) for k in result["data_schema"].schema}

@@ -18,12 +18,16 @@ from .const import (
     CONF_ACCESS_TOKEN,
     CONF_MAINT_INTERVAL_ENABLED,
     CONF_MAINT_INTERVAL_MINUTES,
+    CONF_MAINT_INTERVAL_SECONDS,
     CONF_REFRESH_TOKEN,
     CONNECTION_MODE_CLOUD,
     CONNECTION_MODE_HYBRID,
     CONNECTION_MODE_LOCAL,
-    DEFAULT_MAINT_INTERVAL_MINUTES,
+    DEFAULT_MAINT_INTERVAL_SECONDS,
+    DEFAULT_POLL_INTERVAL_SECONDS,
     LOGGER,
+    MAX_MAINT_INTERVAL_SECONDS,
+    MIN_MAINT_INTERVAL_SECONDS,
     WATER_FLOW_CONTROL_STATES,
 )
 from .const import (
@@ -47,6 +51,53 @@ LOCAL_RETRY_WINDOW_SECONDS = 30.0
 LOCAL_INITIAL_RETRY_DELAY = 1.0
 LOCAL_MAX_RETRY_DELAY = 8.0
 LOCAL_BACKOFF_MULTIPLIER = 2.0
+# Slack when deciding whether a maintenance retrieval is due, so that a poll
+# interval equal to the maintenance interval doesn't skip every other cycle
+# because of a few hundred milliseconds of scheduling jitter.
+MAINT_INTERVAL_SLACK_SECONDS = 2.0
+
+
+def resolve_maintenance_interval_seconds(
+    options: dict[str, Any], connection_mode: str
+) -> int:
+    """Return the maintenance retrieval interval in seconds.
+
+    Reads ``maint_interval_seconds``, falling back to the legacy
+    ``maint_interval_minutes`` option. Cloud mode always uses the default so
+    the cloud service isn't polled harder than before.
+    """
+    if connection_mode == CONNECTION_MODE_CLOUD:
+        return DEFAULT_MAINT_INTERVAL_SECONDS
+
+    seconds: Any = options.get(CONF_MAINT_INTERVAL_SECONDS)
+    if seconds is None:
+        minutes = options.get(CONF_MAINT_INTERVAL_MINUTES)
+        seconds = (
+            minutes * 60 if minutes is not None else DEFAULT_MAINT_INTERVAL_SECONDS
+        )
+    try:
+        seconds = int(seconds)
+    except (TypeError, ValueError):
+        return DEFAULT_MAINT_INTERVAL_SECONDS
+    return max(MIN_MAINT_INTERVAL_SECONDS, min(MAX_MAINT_INTERVAL_SECONDS, seconds))
+
+
+def resolve_poll_interval_seconds(options: dict[str, Any], connection_mode: str) -> int:
+    """Return the status poll interval in seconds.
+
+    In local and hybrid modes with maintenance retrieval enabled, a
+    maintenance interval shorter than the default poll is matched by the poll,
+    otherwise refreshed diagnostic values would only be read once a minute.
+    """
+    if connection_mode == CONNECTION_MODE_CLOUD or not options.get(
+        CONF_MAINT_INTERVAL_ENABLED, False
+    ):
+        return DEFAULT_POLL_INTERVAL_SECONDS
+    return min(
+        DEFAULT_POLL_INTERVAL_SECONDS,
+        resolve_maintenance_interval_seconds(options, connection_mode),
+    )
+
 
 ERROR_CODE_DESCRIPTIONS: dict[str, str] = {
     "2": "No burner operation during freeze protection mode",
@@ -166,7 +217,9 @@ class RinnaiDeviceDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass,
             LOGGER,
             name=f"{RINNAI_DOMAIN}-{device_id}",
-            update_interval=timedelta(seconds=60),
+            update_interval=timedelta(
+                seconds=resolve_poll_interval_seconds(options, connection_mode)
+            ),
         )
         LOGGER.debug(
             "Initialized coordinator for device %s in %s mode",
@@ -1094,15 +1147,14 @@ class RinnaiDeviceDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _maybe_do_maintenance_retrieval(self) -> None:
         """Perform maintenance data retrieval if enough time has passed."""
         now = time.monotonic()
-        # Get configurable interval from options, default to 5 minutes
-        interval_minutes = self.options.get(
-            CONF_MAINT_INTERVAL_MINUTES, DEFAULT_MAINT_INTERVAL_MINUTES
+        interval = resolve_maintenance_interval_seconds(
+            self.options, self._connection_mode
         )
-        min_time_between_maintenance = timedelta(minutes=interval_minutes)
 
         if (
-            now - self._last_maintenance_retrieval
-            < min_time_between_maintenance.total_seconds()
+            self._last_maintenance_retrieval
+            and now - self._last_maintenance_retrieval
+            < interval - MAINT_INTERVAL_SLACK_SECONDS
         ):
             return
 

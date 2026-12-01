@@ -39,6 +39,7 @@ from .const import (
     CONF_HOST,
     CONF_MAINT_INTERVAL_ENABLED,
     CONF_MAINT_INTERVAL_MINUTES,
+    CONF_MAINT_INTERVAL_SECONDS,
     CONF_MAX_TEMP,
     CONF_MIN_TEMP,
     CONF_RECIRCULATION_DURATION,
@@ -49,16 +50,16 @@ from .const import (
     CONNECTION_MODE_HYBRID,
     CONNECTION_MODE_LOCAL,
     DEFAULT_MAINT_INTERVAL_ENABLED,
-    DEFAULT_MAINT_INTERVAL_MINUTES,
     DEFAULT_MAX_TEMP,
     DEFAULT_MIN_TEMP,
     DEFAULT_RECIRCULATION_DURATION,
     DEFAULT_SAVE_PASSWORD,
     DOMAIN,
     LOGGER,
-    MAX_MAINT_INTERVAL_MINUTES,
-    MIN_MAINT_INTERVAL_MINUTES,
+    MAX_MAINT_INTERVAL_SECONDS,
+    MIN_MAINT_INTERVAL_SECONDS,
 )
+from .device import resolve_maintenance_interval_seconds
 from .local import RinnaiLocalClient
 
 # Regex pattern for IPv4 addresses
@@ -801,9 +802,11 @@ class OptionsFlow(config_entries.OptionsFlow):
         """Handle options flow."""
         if user_input is not None:
             LOGGER.debug("Options flow: updating options %s", user_input)
-            # For cloud mode, ensure default maintenance interval is used
+            # Cloud mode always uses the default maintenance interval
             if not self._supports_maintenance_interval():
-                user_input[CONF_MAINT_INTERVAL_MINUTES] = DEFAULT_MAINT_INTERVAL_MINUTES
+                user_input.pop(CONF_MAINT_INTERVAL_SECONDS, None)
+            # The seconds option supersedes the legacy minutes option
+            user_input.pop(CONF_MAINT_INTERVAL_MINUTES, None)
             return self.async_create_entry(title="", data=user_input)
 
         # Build schema based on connection mode
@@ -818,21 +821,25 @@ class OptionsFlow(config_entries.OptionsFlow):
 
         # Only show maintenance interval slider for local and hybrid modes
         if self._supports_maintenance_interval():
+            current_seconds = resolve_maintenance_interval_seconds(
+                dict(self._config_entry.options),
+                self._config_entry.data.get(
+                    CONF_CONNECTION_MODE, CONNECTION_MODE_CLOUD
+                ),
+            )
             schema_dict[
-                vol.Optional(
-                    CONF_MAINT_INTERVAL_MINUTES,
-                    default=self._config_entry.options.get(
-                        CONF_MAINT_INTERVAL_MINUTES, DEFAULT_MAINT_INTERVAL_MINUTES
-                    ),
-                )
-            ] = NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_MAINT_INTERVAL_MINUTES,
-                    max=MAX_MAINT_INTERVAL_MINUTES,
-                    step=1,
-                    mode=NumberSelectorMode.SLIDER,
-                    unit_of_measurement="minutes",
-                )
+                vol.Optional(CONF_MAINT_INTERVAL_SECONDS, default=current_seconds)
+            ] = vol.All(
+                NumberSelector(
+                    NumberSelectorConfig(
+                        min=MIN_MAINT_INTERVAL_SECONDS,
+                        max=MAX_MAINT_INTERVAL_SECONDS,
+                        step=1,
+                        mode=NumberSelectorMode.BOX,
+                        unit_of_measurement="seconds",
+                    )
+                ),
+                vol.Coerce(int),
             )
 
         # Add recirculation duration option
