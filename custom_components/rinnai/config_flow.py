@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import voluptuous as vol
+if TYPE_CHECKING:
+    # Home Assistant 2026.9+ resolves "voluptuous" to probatio at runtime, so
+    # type-check against probatio; importing voluptuous keeps older versions working.
+    import probatio as vol
+else:
+    import voluptuous as vol
 from aiorinnai import API
 from aiorinnai.errors import (
     PasswordChangeRequired,

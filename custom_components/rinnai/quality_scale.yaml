@@ -92,7 +92,7 @@ rules:
     comment: async_step_reauth in config_flow.py
   test-coverage:
     status: todo
-    comment: Need to verify >95% coverage with pytest-homeassistant-custom-component
+    comment: Need to verify >95% coverage with pytest-homeassistant
 
   # ============================================================================
   # Gold tier requirements
