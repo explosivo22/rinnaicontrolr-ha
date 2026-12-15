@@ -27,7 +27,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import RinnaiConfigEntry
-from .const import DOMAIN, LEGACY_FLOW_UNIT, LOGGER
+from .const import DOMAIN, LEGACY_FLOW_UNIT, LOGGER, WATER_FLOW_CONTROL_STATES
 from .entity import RinnaiEntity
 
 if TYPE_CHECKING:
@@ -36,7 +36,6 @@ if TYPE_CHECKING:
 # Limit concurrent updates per platform
 PARALLEL_UPDATES = 1
 NO_ERROR_STATE = "no_error"
-WATER_FLOW_CONTROL_STATE_OPTIONS: list[str] = ["mid", "open", "closed"]
 UNKNOWN_ERROR_STATE = "unknown"
 
 # Error codes already reported as unmapped, so each is only logged once
@@ -223,7 +222,7 @@ SENSOR_DESCRIPTIONS: tuple[RinnaiSensorEntityDescription, ...] = (
         translation_key="water_flow_control_position",
         icon="mdi:valve",
         device_class=SensorDeviceClass.ENUM,
-        options=WATER_FLOW_CONTROL_STATE_OPTIONS,
+        options=list(WATER_FLOW_CONTROL_STATES.values()),
         value_fn=lambda device: device.water_flow_control_position,
         is_diagnostic=True,
         disabled_by_default=True,

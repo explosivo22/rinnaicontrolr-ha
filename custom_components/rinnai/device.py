@@ -24,6 +24,7 @@ from .const import (
     CONNECTION_MODE_LOCAL,
     DEFAULT_MAINT_INTERVAL_MINUTES,
     LOGGER,
+    WATER_FLOW_CONTROL_STATES,
 )
 from .const import (
     DOMAIN as RINNAI_DOMAIN,
@@ -46,9 +47,6 @@ LOCAL_RETRY_WINDOW_SECONDS = 30.0
 LOCAL_INITIAL_RETRY_DELAY = 1.0
 LOCAL_MAX_RETRY_DELAY = 8.0
 LOCAL_BACKOFF_MULTIPLIER = 2.0
-
-# Maintenance code 07 (water flow control position) state values
-WATER_FLOW_CONTROL_STATES: dict[int, str] = {0: "mid", 1: "open", 2: "closed"}
 
 ERROR_CODE_DESCRIPTIONS: dict[str, str] = {
     "2": "No burner operation during freeze protection mode",
