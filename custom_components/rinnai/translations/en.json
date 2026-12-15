@@ -200,7 +200,12 @@
                 "name": "Fan Frequency"
             },
             "water_flow_control_position": {
-                "name": "Water Flow Control Position"
+                "name": "Water Flow Control Position",
+                "state": {
+                    "mid": "Mid",
+                    "open": "Open",
+                    "closed": "Closed"
+                }
             },
             "heat_exchanger_outlet_temperature": {
                 "name": "Heat Exchanger Outlet Temperature"

@@ -1,0 +1,62 @@
+name: Home Assistant beta canary
+
+# Early warning, not a gate: runs the type check and test suite against the
+# newest Home Assistant release on PyPI, including betas, to catch upcoming
+# breaking changes and deprecations before users hit them. Not a required check.
+on:
+  schedule:
+    - cron: "0 6 * * 1"  # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  canary:
+    name: Test against newest Home Assistant (incl. beta)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.2.0
+
+      - name: Install newest Home Assistant and test plugin
+        run: |
+          uv pip install --system packaging
+          # pytest-homeassistant is versioned with HA, betas included.
+          VERSION=$(curl -fsS https://pypi.org/pypi/pytest-homeassistant/json | python -c "
+          import json, sys
+          from packaging.version import Version
+          releases = json.load(sys.stdin)['releases']
+          print(max((v for v, files in releases.items()
+                     if files and not any(f.get('yanked') for f in files)), key=Version))
+          ")
+          echo "Testing against Home Assistant $VERSION"
+          echo "### Home Assistant $VERSION" >> "$GITHUB_STEP_SUMMARY"
+          # Dev tools from requirements_dev.txt, minus the HA pins replaced here.
+          grep -vE '^(homeassistant|pytest-homeassistant)==' requirements_dev.txt > /tmp/requirements_canary.txt
+          uv pip install --system --prerelease explicit -r /tmp/requirements_canary.txt \
+            "homeassistant==$VERSION" "pytest-homeassistant==$VERSION"
+          REQS=$(python -c "import json; print(' '.join(json.load(open('custom_components/rinnai/manifest.json')).get('requirements', [])))")
+          if [ -n "$REQS" ]; then
+            uv pip install --system $REQS
+          fi
+
+      - name: Run mypy
+        run: mypy custom_components/rinnai/ --ignore-missing-imports --no-error-summary
+
+      - name: Run pytest
+        run: pytest tests/ -q --tb=short
+        env:
+          PYTHONPATH: ${{ github.workspace }}

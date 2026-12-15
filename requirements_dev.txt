@@ -1,7 +1,10 @@
-# Pinned to match .github/workflows/test-with-homeassistant.yaml exactly, so
-# local pre-commit/test results are reproducible and match CI. Bumping any
-# version here should be a deliberate change, made in the same PR as the
-# matching bump in the CI workflow and vice versa.
+# Single source of dev/CI tool versions: CI installs this file, so local
+# pre-commit/test results match CI. Dependabot bumps these weekly.
+#
+# homeassistant and pytest-homeassistant share a version number and must move
+# together (Dependabot groups them). pytest and pytest-asyncio are not listed:
+# pytest-homeassistant pins them exactly for its HA release. CI derives the
+# home-assistant-frontend and colorlog versions from the installed HA.
 #
 # The component's own runtime dependencies (aiorinnai, PyJWT) are NOT listed
 # here - they're declared in custom_components/rinnai/manifest.json (kept
@@ -9,11 +12,9 @@
 # with every other installed integration) and are installed from there. See
 # CONTRIBUTING.md for the command that does this.
 
-homeassistant==2026.9.4
-pytest==9.0.3
-pytest-asyncio==1.4.0
-pytest-homeassistant-custom-component==0.13.367
+homeassistant==2026.12.2
+pytest-homeassistant==2026.12.2
 pytest-cov==7.1.0
-ruff==0.16.3
-mypy==2.3.1
+ruff==0.17.5
+mypy==2.4.1
 pre-commit==4.6.2

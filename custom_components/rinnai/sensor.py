@@ -13,6 +13,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    DEGREE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
     UnitOfElectricCurrent,
@@ -26,7 +27,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import RinnaiConfigEntry
-from .const import DOMAIN, LEGACY_FLOW_UNIT, LOGGER
+from .const import DOMAIN, LEGACY_FLOW_UNIT, LOGGER, WATER_FLOW_CONTROL_STATES
 from .entity import RinnaiEntity
 
 if TYPE_CHECKING:
@@ -220,8 +221,8 @@ SENSOR_DESCRIPTIONS: tuple[RinnaiSensorEntityDescription, ...] = (
         key="water_flow_control_position",
         translation_key="water_flow_control_position",
         icon="mdi:valve",
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement="%",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(WATER_FLOW_CONTROL_STATES.values()),
         value_fn=lambda device: device.water_flow_control_position,
         is_diagnostic=True,
         disabled_by_default=True,
@@ -241,7 +242,7 @@ SENSOR_DESCRIPTIONS: tuple[RinnaiSensorEntityDescription, ...] = (
         translation_key="bypass_servo_position",
         icon="mdi:cog-transfer",
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement="%",
+        native_unit_of_measurement=DEGREE,
         value_fn=lambda device: device.bypass_servo_position,
         is_diagnostic=True,
         disabled_by_default=True,

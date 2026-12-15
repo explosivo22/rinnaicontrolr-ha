@@ -8,7 +8,7 @@ import time
 
 import pytest
 import jwt
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
@@ -83,6 +83,7 @@ class _FakeDevice:
                         "m09_fan_current": 150,
                         "m05_fan_frequency": 60,
                         "m20_pump_cycles": 3000,
+                        "m07_water_flow_control_position": 2,
                         "error_code": "11",
                     },
                     "activity": {
@@ -359,6 +360,8 @@ async def test_coordinator_sensor_properties(hass, monkeypatch):
     assert coordinator.pump_cycles == 3000.0
     assert coordinator.fan_current == 150.0
     assert coordinator.fan_frequency == 60.0
+    # Maintenance code 07 is a state code: 0 = mid, 1 = open, 2 = closed
+    assert coordinator.water_flow_control_position == "closed"
 
 
 @pytest.mark.asyncio
@@ -642,7 +645,7 @@ class _FakeLocalClient:
             "m03_combustion_hours_raw": 2500,
             "m04_combustion_cycles": 1500,
             "m05_fan_frequency": 60,
-            "m07_water_flow_control_position": 50,
+            "m07_water_flow_control_position": 1,
             "m08_inlet_temperature": 55,
             "m09_fan_current": 100,
             "m11_heat_exchanger_outlet_temperature": 120,
@@ -691,6 +694,10 @@ async def test_local_update_success_first_try(hass, monkeypatch):
     assert local_client.call_count == 1
     assert data["domestic_temperature"] == 120
     assert coordinator._consecutive_errors == 0
+    # Local firmware reports the same 0/1/2 state code as the cloud API
+    assert coordinator.water_flow_control_position == "open"
+    # Bypass position is degrees of opening, passed through unscaled
+    assert coordinator.bypass_servo_position == 30.0
 
 
 @pytest.mark.asyncio
@@ -1147,3 +1154,34 @@ async def test_local_coordinator_error_code_property(hass, monkeypatch):
     await coordinator._async_update_data()
 
     assert coordinator.error_code == "12"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [(0, "mid"), (1, "open"), (2, "closed"), ("1", "open"), (7, None), ("x", None)],
+)
+@pytest.mark.asyncio
+async def test_water_flow_control_position_states(hass, monkeypatch, raw, expected):
+    """Code 07 maps to mid/open/closed; anything else is unknown."""
+    device_mod = _load_device_module(monkeypatch)
+    _load_local_module(monkeypatch)
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"host": "192.168.1.100", "connection_mode": "local"},
+        options={"maint_interval_enabled": False},
+        version=2,
+    )
+    entry.add_to_hass(hass)
+
+    coordinator = device_mod.RinnaiDeviceDataUpdateCoordinator(
+        hass,
+        "LOCAL123",
+        dict(entry.options),
+        entry,
+        local_client=_FakeLocalClient(),
+        connection_mode="local",
+    )
+    coordinator._local_data = {"m07_water_flow_control_position": raw}
+
+    assert coordinator.water_flow_control_position == expected

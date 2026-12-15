@@ -1,13 +1,23 @@
 name: Test with Home Assistant
 
 on:
+  # Long-lived branches only; feature branches are covered by their PRs.
   push:
-    branches: [ dev, master ]
+    branches: [ dev, master, 2.0.0-beta ]
     tags:
       - '*.*.*'
+  # Every PR, whatever branch it targets.
   pull_request:
-    branches: [ master ]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same PR supersedes its running checks. Branch and tag
+# runs are never cancelled, so every commit there gets a complete result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Lint and type check the code
@@ -188,14 +198,25 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.2.0
 
+      # Home Assistant 2026.12+ refuses to start outside a venv or container.
+      - name: Create virtual environment
+        run: |
+          uv venv .venv
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$PWD/.venv" >> "$GITHUB_ENV"
+
       - name: Install dependencies
         run: |
-          uv pip install --system -r requirements_dev.txt
-          uv pip install --system home-assistant-frontend==20260826.7 colorlog==6.10.1
+          uv pip install -r requirements_dev.txt
+          # Frontend and colorlog at the exact versions the installed Home
+          # Assistant expects, so these never drift from the HA pin.
+          HA_EXTRAS=$(python -c "import pathlib, homeassistant; from homeassistant.scripts.check_config import REQUIREMENTS; c = pathlib.Path(homeassistant.__file__).with_name('package_constraints.txt'); print(' '.join([l for l in c.read_text().splitlines() if l.startswith('home-assistant-frontend==')] + list(REQUIREMENTS)))")
+          echo "Installing: $HA_EXTRAS"
+          uv pip install $HA_EXTRAS
           # Install component requirements
           REQS=$(python -c "import json; f=open('custom_components/rinnai/manifest.json'); reqs=json.load(f).get('requirements', []); print(' '.join(reqs))" 2>/dev/null || echo "")
           if [ -n "$REQS" ]; then
-            uv pip install --system $REQS
+            uv pip install $REQS
           fi
 
       - name: Prepare Home Assistant environment

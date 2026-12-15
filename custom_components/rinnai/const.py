@@ -53,3 +53,7 @@ LOCAL_PORT: Final = 9798
 # Unit string used for the flow sensor before 2.4.0; long-term statistics
 # recorded with it are relabelled to gal/min on setup.
 LEGACY_FLOW_UNIT: Final = "gpm"
+
+# Maintenance code 07 (water flow control position) raw value -> sensor state.
+# Rinnai's technical data sheets define it as 0 = mid, 1 = open, 2 = closed.
+WATER_FLOW_CONTROL_STATES: Final[dict[int, str]] = {0: "mid", 1: "open", 2: "closed"}

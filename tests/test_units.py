@@ -174,7 +174,7 @@ async def _seed_flow_statistics(hass, statistic_id: str, unit: str) -> None:
     )
     from homeassistant.components.recorder.statistics import async_import_statistics
     from homeassistant.util import dt as dt_util
-    from pytest_homeassistant_custom_component.components.recorder.common import (
+    from pytest_homeassistant.components.recorder.common import (
         async_wait_recording_done,
     )
 
@@ -203,7 +203,7 @@ async def test_legacy_gpm_statistics_are_relabelled_to_gal_per_min(
     recorder_mock, hass, enable_custom_integrations, monkeypatch
 ):
     """Statistics recorded as "gpm" are relabelled so they are not suppressed."""
-    from pytest_homeassistant_custom_component.components.recorder.common import (
+    from pytest_homeassistant.components.recorder.common import (
         async_wait_recording_done,
     )
 
@@ -226,7 +226,7 @@ async def test_other_flow_statistics_units_are_left_alone(
     recorder_mock, hass, enable_custom_integrations, monkeypatch
 ):
     """Only the legacy "gpm" label is rewritten; a user-chosen unit is kept."""
-    from pytest_homeassistant_custom_component.components.recorder.common import (
+    from pytest_homeassistant.components.recorder.common import (
         async_wait_recording_done,
     )
 
