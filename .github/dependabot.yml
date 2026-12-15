@@ -1,0 +1,25 @@
+# Weekly dependency update PRs. See requirements_dev.txt for the pin rules.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      # Same version number; one must never move without the other.
+      home-assistant:
+        patterns:
+          - homeassistant
+          - pytest-homeassistant
+      dev-tools:
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"
