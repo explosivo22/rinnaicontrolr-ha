@@ -198,18 +198,25 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.2.0
 
+      # Home Assistant 2026.12+ refuses to start outside a venv or container.
+      - name: Create virtual environment
+        run: |
+          uv venv .venv
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$PWD/.venv" >> "$GITHUB_ENV"
+
       - name: Install dependencies
         run: |
-          uv pip install --system -r requirements_dev.txt
+          uv pip install -r requirements_dev.txt
           # Frontend and colorlog at the exact versions the installed Home
           # Assistant expects, so these never drift from the HA pin.
           HA_EXTRAS=$(python -c "import pathlib, homeassistant; from homeassistant.scripts.check_config import REQUIREMENTS; c = pathlib.Path(homeassistant.__file__).with_name('package_constraints.txt'); print(' '.join([l for l in c.read_text().splitlines() if l.startswith('home-assistant-frontend==')] + list(REQUIREMENTS)))")
           echo "Installing: $HA_EXTRAS"
-          uv pip install --system $HA_EXTRAS
+          uv pip install $HA_EXTRAS
           # Install component requirements
           REQS=$(python -c "import json; f=open('custom_components/rinnai/manifest.json'); reqs=json.load(f).get('requirements', []); print(' '.join(reqs))" 2>/dev/null || echo "")
           if [ -n "$REQS" ]; then
-            uv pip install --system $REQS
+            uv pip install $REQS
           fi
 
       - name: Prepare Home Assistant environment
