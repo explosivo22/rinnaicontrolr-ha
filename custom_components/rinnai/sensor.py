@@ -55,7 +55,9 @@ def _error_description_state_key(code: str | None) -> str | None:
     return code.lower().replace(" ", "_")
 
 
-ERROR_DESCRIPTION_STATES: list[str] = [
+# Every state the device can report: Rinnai diagnostic codes plus LC (scale),
+# FF (maintenance performed) and NO CODE, with the integration's own states
+_ERROR_STATES: list[str] = [
     NO_ERROR_STATE,
     "2",
     "3",
@@ -64,42 +66,30 @@ ERROR_DESCRIPTION_STATES: list[str] = [
     "12",
     "14",
     "16",
+    "19",
     "32",
     "33",
     "34",
+    "41",
+    "51",
     "52",
     "55",
     "61",
+    "63",
     "65",
+    "66",
+    "70",
     "71",
     "72",
+    "79",
     "lc",
+    "ff",
     "no_code",
     UNKNOWN_ERROR_STATE,
 ]
 
-ERROR_CODE_STATES: list[str] = [
-    NO_ERROR_STATE,
-    "2",
-    "3",
-    "10",
-    "11",
-    "12",
-    "14",
-    "16",
-    "32",
-    "33",
-    "34",
-    "52",
-    "55",
-    "61",
-    "65",
-    "71",
-    "72",
-    "lc",
-    "no_code",
-    UNKNOWN_ERROR_STATE,
-]
+ERROR_DESCRIPTION_STATES: list[str] = _ERROR_STATES
+ERROR_CODE_STATES: list[str] = _ERROR_STATES
 
 
 @dataclass(frozen=True, kw_only=True)
