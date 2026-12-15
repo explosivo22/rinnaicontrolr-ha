@@ -13,6 +13,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    DEGREE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
     UnitOfElectricCurrent,
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
 # Limit concurrent updates per platform
 PARALLEL_UPDATES = 1
 NO_ERROR_STATE = "no_error"
+WATER_FLOW_CONTROL_STATE_OPTIONS: list[str] = ["mid", "open", "closed"]
 UNKNOWN_ERROR_STATE = "unknown"
 
 # Error codes already reported as unmapped, so each is only logged once
@@ -220,8 +222,8 @@ SENSOR_DESCRIPTIONS: tuple[RinnaiSensorEntityDescription, ...] = (
         key="water_flow_control_position",
         translation_key="water_flow_control_position",
         icon="mdi:valve",
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement="%",
+        device_class=SensorDeviceClass.ENUM,
+        options=WATER_FLOW_CONTROL_STATE_OPTIONS,
         value_fn=lambda device: device.water_flow_control_position,
         is_diagnostic=True,
         disabled_by_default=True,
@@ -241,7 +243,7 @@ SENSOR_DESCRIPTIONS: tuple[RinnaiSensorEntityDescription, ...] = (
         translation_key="bypass_servo_position",
         icon="mdi:cog-transfer",
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement="%",
+        native_unit_of_measurement=DEGREE,
         value_fn=lambda device: device.bypass_servo_position,
         is_diagnostic=True,
         disabled_by_default=True,

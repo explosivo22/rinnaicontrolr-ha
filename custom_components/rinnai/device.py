@@ -47,6 +47,9 @@ LOCAL_INITIAL_RETRY_DELAY = 1.0
 LOCAL_MAX_RETRY_DELAY = 8.0
 LOCAL_BACKOFF_MULTIPLIER = 2.0
 
+# Maintenance code 07 (water flow control position) state values
+WATER_FLOW_CONTROL_STATES: dict[int, str] = {0: "mid", 1: "open", 2: "closed"}
+
 ERROR_CODE_DESCRIPTIONS: dict[str, str] = {
     "2": "No burner operation during freeze protection mode",
     "3": "Power interruption during bath fill",
@@ -544,13 +547,17 @@ class RinnaiDeviceDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return default
         return self._local_data.get(key, default)
 
+    def _is_local_source(self) -> bool:
+        """Return True if the current data was (or will be) read from the local API."""
+        return self._connection_mode == CONNECTION_MODE_LOCAL or (
+            self._connection_mode == CONNECTION_MODE_HYBRID and not self._using_fallback
+        )
+
     def _get_value(
         self, cloud_keys: tuple[str, ...], local_key: str, default: Any = None
     ) -> Any:
         """Get value from appropriate data source based on connection mode."""
-        if self._connection_mode == CONNECTION_MODE_LOCAL or (
-            self._connection_mode == CONNECTION_MODE_HYBRID and not self._using_fallback
-        ):
+        if self._is_local_source():
             return self._get_local_value(local_key, default)
         else:
             return self._get_cloud_value(*cloud_keys, default=default)
@@ -785,13 +792,26 @@ class RinnaiDeviceDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return float(cycles) if cycles is not None else None
 
     @property
-    def water_flow_control_position(self) -> float | None:
-        """Return the water flow control position (percentage)."""
-        position = self._get_value(
+    def water_flow_control_position(self) -> str | None:
+        """Return the water flow control valve state.
+
+        Rinnai's technical data sheets define maintenance code 07 as a state,
+        not a position: 0 = mid, 1 = open, 2 = closed.
+        """
+        raw = self._get_value(
             ("data", "getDevice", "info", "m07_water_flow_control_position"),
             "m07_water_flow_control_position",
         )
-        return float(position) if position is not None else None
+        if raw is None:
+            return None
+        try:
+            code = int(float(raw))
+        except (TypeError, ValueError):
+            code = None
+        state = WATER_FLOW_CONTROL_STATES.get(code) if code is not None else None
+        if state is None:
+            LOGGER.debug("Unrecognised water flow control position value: %r", raw)
+        return state
 
     @property
     def heat_exchanger_outlet_temperature(self) -> float | None:
@@ -804,7 +824,12 @@ class RinnaiDeviceDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def bypass_servo_position(self) -> float | None:
-        """Return the bypass servo position (percentage)."""
+        """Return the bypass flow control position in degrees of opening.
+
+        Rinnai's technical data sheets define maintenance code 12 as
+        "By-Pass Flow Control Position, degrees of opening". The valve is
+        driven by a stepper motor, so this is the commanded position.
+        """
         position = self._get_value(
             ("data", "getDevice", "info", "m12_bypass_servo_position"),
             "m12_bypass_servo_position",
