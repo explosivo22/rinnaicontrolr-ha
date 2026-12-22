@@ -15,10 +15,23 @@ ATTRIBUTION: Final = "Data provided by Rinnai"
 CONF_MAINT_INTERVAL_ENABLED: Final = "maint_interval_enabled"
 DEFAULT_MAINT_INTERVAL_ENABLED: Final = True
 
+# Legacy option (minutes). Still read so existing entries keep their setting
+# until the user saves the options form again.
 CONF_MAINT_INTERVAL_MINUTES: Final = "maint_interval_minutes"
 DEFAULT_MAINT_INTERVAL_MINUTES: Final = 5
-MIN_MAINT_INTERVAL_MINUTES: Final = 1
-MAX_MAINT_INTERVAL_MINUTES: Final = 60
+
+# Maintenance retrieval interval in seconds (local and hybrid modes only).
+# The diagnostic ``m##_`` fields (outlet/inlet temperature, flow rate, heat
+# exchanger temperature, bypass position, ...) only refresh after a
+# maintenance retrieval, so this sets their effective resolution.
+CONF_MAINT_INTERVAL_SECONDS: Final = "maint_interval_seconds"
+DEFAULT_MAINT_INTERVAL_SECONDS: Final = DEFAULT_MAINT_INTERVAL_MINUTES * 60
+MIN_MAINT_INTERVAL_SECONDS: Final = 10
+MAX_MAINT_INTERVAL_SECONDS: Final = 3600
+
+# Default status poll interval. In local/hybrid mode the poll is shortened to
+# match a faster maintenance interval so the refreshed fields are read promptly.
+DEFAULT_POLL_INTERVAL_SECONDS: Final = 60
 
 CONF_RECIRCULATION_DURATION: Final = "recirculation_duration"
 DEFAULT_RECIRCULATION_DURATION: Final = 10

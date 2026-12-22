@@ -137,7 +137,8 @@ After setup, configure options via the integration's **Configure** button:
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| Enable maintenance data | Retrieves detailed sensor data every 5 minutes | Off |
+| Enable maintenance data | Retrieves detailed sensor data (outlet/inlet temperature, flow rate, heat exchanger temperature, bypass position, ...) at the maintenance retrieval interval | Off |
+| Maintenance retrieval interval | Local/hybrid only. How often detailed sensor data is refreshed, in seconds (10-3600). Values under 60 also shorten the status poll to match. Cloud mode always uses 5 minutes. | 300 s |
 | Recirculation duration | Default duration for recirculation switch (5-300 min) | 10 min |
 
 ### Local Mode Requirements

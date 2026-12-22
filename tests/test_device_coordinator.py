@@ -1185,3 +1185,119 @@ async def test_water_flow_control_position_states(hass, monkeypatch, raw, expect
     coordinator._local_data = {"m07_water_flow_control_position": raw}
 
     assert coordinator.water_flow_control_position == expected
+
+
+# Maintenance / poll interval tests
+
+
+@pytest.mark.parametrize(
+    ("options", "mode", "expected"),
+    [
+        ({}, "local", 300),
+        ({"maint_interval_minutes": 2}, "local", 120),
+        ({"maint_interval_seconds": 15}, "local", 15),
+        ({"maint_interval_seconds": 15, "maint_interval_minutes": 5}, "local", 15),
+        ({"maint_interval_seconds": 2}, "local", 10),
+        ({"maint_interval_seconds": 99999}, "hybrid", 3600),
+        ({"maint_interval_seconds": "bogus"}, "local", 300),
+        ({"maint_interval_seconds": 15}, "cloud", 300),
+    ],
+)
+def test_resolve_maintenance_interval_seconds(monkeypatch, options, mode, expected):
+    """Seconds option wins, legacy minutes is honoured, values are clamped."""
+    device_mod = _load_device_module(monkeypatch)
+    assert device_mod.resolve_maintenance_interval_seconds(options, mode) == expected
+
+
+@pytest.mark.parametrize(
+    ("options", "mode", "expected"),
+    [
+        ({"maint_interval_enabled": True, "maint_interval_seconds": 15}, "local", 15),
+        ({"maint_interval_enabled": True, "maint_interval_seconds": 300}, "local", 60),
+        ({"maint_interval_enabled": False, "maint_interval_seconds": 15}, "local", 60),
+        ({"maint_interval_enabled": True, "maint_interval_seconds": 15}, "cloud", 60),
+        ({"maint_interval_enabled": True, "maint_interval_seconds": 20}, "hybrid", 20),
+    ],
+)
+def test_resolve_poll_interval_seconds(monkeypatch, options, mode, expected):
+    """Local/hybrid poll follows a short maintenance interval; cloud never does."""
+    device_mod = _load_device_module(monkeypatch)
+    assert device_mod.resolve_poll_interval_seconds(options, mode) == expected
+
+
+@pytest.mark.asyncio
+async def test_local_coordinator_uses_fast_poll_interval(hass, monkeypatch):
+    """A short maintenance interval shortens the coordinator's update interval."""
+    device_mod = _load_device_module(monkeypatch)
+    _load_local_module(monkeypatch)
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"host": "192.168.1.100", "connection_mode": "local"},
+        options={"maint_interval_enabled": True, "maint_interval_seconds": 15},
+        version=2,
+    )
+    entry.add_to_hass(hass)
+
+    coordinator = device_mod.RinnaiDeviceDataUpdateCoordinator(
+        hass,
+        "LOCAL123",
+        dict(entry.options),
+        entry,
+        local_client=_FakeLocalClient(),
+        connection_mode="local",
+    )
+
+    assert coordinator.update_interval.total_seconds() == 15
+
+
+@pytest.mark.asyncio
+async def test_maintenance_retrieval_runs_every_poll_despite_jitter(
+    hass, monkeypatch
+):
+    """With poll == maintenance interval, small jitter must not skip a cycle."""
+    device_mod = _load_device_module(monkeypatch)
+    _load_local_module(monkeypatch)
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"host": "192.168.1.100", "connection_mode": "local"},
+        options={"maint_interval_enabled": True, "maint_interval_seconds": 15},
+        version=2,
+    )
+    entry.add_to_hass(hass)
+
+    class _CountingLocalClient(_FakeLocalClient):
+        def __init__(self):
+            super().__init__()
+            self.maint_calls = 0
+
+        async def do_maintenance_retrieval(self):
+            self.maint_calls += 1
+            return True
+
+    local_client = _CountingLocalClient()
+    coordinator = device_mod.RinnaiDeviceDataUpdateCoordinator(
+        hass,
+        "LOCAL123",
+        dict(entry.options),
+        entry,
+        local_client=local_client,
+        connection_mode="local",
+    )
+
+    clock = [1000.0]
+    monkeypatch.setattr(device_mod.time, "monotonic", lambda: clock[0])
+
+    await coordinator._async_update_data()
+    assert local_client.maint_calls == 1
+
+    # Next poll lands slightly early (scheduling jitter): still due
+    clock[0] += 14.7
+    await coordinator._async_update_data()
+    assert local_client.maint_calls == 2
+
+    # Well inside the interval: not due
+    clock[0] += 5
+    await coordinator._async_update_data()
+    assert local_client.maint_calls == 2
