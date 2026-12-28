@@ -104,6 +104,7 @@
             "unknown": "Erro inesperado",
             "host_required": "O endereço IP do anfitrião é necessário para os modos Local e Híbrido",
             "local_connection_failed": "Não foi possível ligar ao controlador Rinnai no endereço IP especificado. Verifique: (1) O endereço IP está correto, (2) A porta 9798 está acessível, (3) O controlador está ligado. Se a ligação local não for possível, utilize o modo Nuvem.",
+            "hostname_resolution_failed": "Não foi possível resolver o nome do anfitrião. Nomes como 'rinnai-control-r.local' falham muitas vezes em ambientes com contentores. Utilize antes o endereço IP do dispositivo (consulte a tabela de concessões DHCP do seu router).",
             "user_not_confirmed": "O seu endereço de e-mail não foi confirmado. Verifique o seu e-mail e confirme a sua conta Rinnai antes de continuar.",
             "password_change_required": "Deve alterar a sua palavra-passe na aplicação Rinnai antes de continuar. Atualize a sua palavra-passe e tente novamente."
         },
@@ -137,12 +138,16 @@
                 "data": {
                     "maint_interval_enabled": "Ativar obtenção de dados de manutenção",
                     "maint_interval_minutes": "Intervalo de obtenção de manutenção",
-                    "recirculation_duration": "Duração de Recirculação"
+                    "recirculation_duration": "Duração de Recirculação",
+                    "min_temp": "Temperatura mínima",
+                    "max_temp": "Temperatura máxima"
                 },
                 "data_description": {
                     "maint_interval_enabled": "Quando ativado, obtém dados de manutenção detalhados do dispositivo no intervalo especificado. Isto pode aumentar o uso da API.",
                     "maint_interval_minutes": "Com que frequência obter dados de manutenção do dispositivo (em minutos). Valores mais baixos fornecem atualizações mais frequentes mas aumentam o uso da API. Disponível apenas para os modos de ligação Local e Híbrido.",
-                    "recirculation_duration": "Duração em minutos (5-300) usada pela entidade interruptor de Recirculação quando ligado."
+                    "recirculation_duration": "Duração em minutos (5-300) usada pela entidade interruptor de Recirculação quando ligado.",
+                    "min_temp": "Temperatura mínima permitida para o seu esquentador (98-140°F). O hardware suporta até 98°F, mas por segurança recomenda-se 110°F. Só estarão disponíveis os valores válidos dentro do seu intervalo: 98, 100, 102, 104, 106, 108, 110, 115, 120, 125, 130, 135, 140°F.",
+                    "max_temp": "Temperatura máxima permitida para o seu esquentador (98-140°F). A predefinição é 140°F. Só estarão disponíveis os valores válidos dentro do seu intervalo."
                 }
             }
         }
@@ -195,7 +200,12 @@
                 "name": "Frequência do ventilador"
             },
             "water_flow_control_position": {
-                "name": "Posição do controlo de caudal de água"
+                "name": "Posição do controlo de caudal de água",
+                "state": {
+                    "mid": "Intermédia",
+                    "open": "Aberta",
+                    "closed": "Fechada"
+                }
             },
             "heat_exchanger_outlet_temperature": {
                 "name": "Temperatura de saída do permutador de calor"
