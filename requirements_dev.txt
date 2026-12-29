@@ -12,8 +12,8 @@
 # with every other installed integration) and are installed from there. See
 # CONTRIBUTING.md for the command that does this.
 
-homeassistant==2026.12.2
-pytest-homeassistant==2026.12.2
+homeassistant==2026.12.3
+pytest-homeassistant==2026.12.3
 pytest-cov==7.1.0
 ruff==0.17.7
 mypy==2.4.1
